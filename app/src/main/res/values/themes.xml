@@ -1,0 +1,9 @@
+<resources>
+    <!--
+        NetPulse uses Jetpack Compose for all UI.
+        This style is only needed to set a window background colour while
+        the Compose UI inflates; it must extend a Material Components theme
+        so the Activity doesn't crash on older devices.
+    -->
+    <style name="Theme.NetPulse" parent="android:Theme.Material.Light.NoActionBar" />
+</resources>
