@@ -30,6 +30,18 @@
     <!-- Ask system to exempt us from Doze/battery optimisation -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
+    <!-- Resolve installed app names & icons for per-app data usage on API 30+ -->
+    <uses-permission
+        android:name="android.permission.QUERY_ALL_PACKAGES"
+        tools:ignore="QueryAllPackagesPermission" />
+
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+    </queries>
+
     <!-- ═══════════════════════════════════════════════════════════════════════
          APPLICATION
     ════════════════════════════════════════════════════════════════════════ -->

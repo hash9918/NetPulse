@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -31,6 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
@@ -62,7 +64,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.netpulse.app.data.AppUsageEntry
 import com.netpulse.app.ui.components.AppCard
 import com.netpulse.app.ui.theme.netPulseColors
 import com.netpulse.app.util.ByteFormatter
@@ -86,6 +91,13 @@ fun UsageScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     var showMonthPicker by rememberSaveable { mutableStateOf(false) }
+    var inspectedApp by remember { mutableStateOf<AppUsageEntry?>(null) }
+
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        if (uiState.activeTab == UsageViewTab.BY_APP) {
+            viewModel.refreshAppUsage()
+        }
+    }
 
     LaunchedEffect(viewModel) {
         viewModel.shareEvents.collect { shareIntent ->
@@ -104,11 +116,19 @@ fun UsageScreen(
         )
     }
 
+    inspectedApp?.let { app ->
+        AppUsageDetailDialog(
+            entry          = app,
+            useBinaryUnits = uiState.useBinaryUnits,
+            onDismiss      = { inspectedApp = null },
+        )
+    }
+
     LazyColumn(
         modifier        = modifier.fillMaxSize(),
         contentPadding  = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
     ) {
-        // ── Screen header ─────────────────────────────────────────────────────
+        // ── Screen header + tab switcher ──────────────────────────────────────
         item(key = "header") {
             Row(
                 modifier              = Modifier.fillMaxWidth(),
@@ -121,72 +141,162 @@ fun UsageScreen(
                     color = MaterialTheme.colorScheme.onBackground,
                 )
 
-                FilledTonalButton(
-                    onClick        = viewModel::exportSelectedMonth,
-                    enabled        = !uiState.isLoading && !uiState.isExporting && uiState.days.isNotEmpty(),
-                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                ) {
-                    Icon(
-                        imageVector        = Icons.Rounded.Share,
-                        contentDescription = null,
-                        modifier           = Modifier.size(16.dp),
-                    )
-                    Spacer(modifier = Modifier.size(6.dp))
-                    Text(
-                        text  = if (uiState.isExporting) "Exporting…" else "Export",
-                        style = MaterialTheme.typography.labelLarge,
-                    )
+                if (uiState.activeTab == UsageViewTab.DAILY) {
+                    FilledTonalButton(
+                        onClick        = viewModel::exportSelectedMonth,
+                        enabled        = !uiState.isLoading && !uiState.isExporting && uiState.days.isNotEmpty(),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Icon(
+                            imageVector        = Icons.Rounded.Share,
+                            contentDescription = null,
+                            modifier           = Modifier.size(16.dp),
+                        )
+                        Spacer(modifier = Modifier.size(6.dp))
+                        Text(
+                            text  = if (uiState.isExporting) "Exporting…" else "Export",
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                } else {
+                    IconButton(
+                        onClick = viewModel::refreshAppUsage,
+                        enabled = !uiState.isAppUsageLoading,
+                    ) {
+                        Icon(
+                            imageVector        = Icons.Rounded.Refresh,
+                            contentDescription = "Refresh app usage",
+                        )
+                    }
                 }
             }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            UsageTabSwitcher(
+                activeTab   = uiState.activeTab,
+                onSelectTab = viewModel::selectTab,
+            )
+
             Spacer(modifier = Modifier.height(14.dp))
         }
 
-        // ── Month switcher ────────────────────────────────────────────────────
-        item(key = "month_switcher") {
-            MonthSwitcherCard(
-                selectedMonth = uiState.selectedMonth,
-                canGoNext     = uiState.canGoNext,
-                onPrevious    = viewModel::previousMonth,
-                onNext        = viewModel::nextMonth,
-                onPickMonth   = { showMonthPicker = true },
-            )
-            Spacer(modifier = Modifier.height(14.dp))
-        }
+        if (uiState.activeTab == UsageViewTab.DAILY) {
+            // ── Month switcher ────────────────────────────────────────────────
+            item(key = "month_switcher") {
+                MonthSwitcherCard(
+                    selectedMonth = uiState.selectedMonth,
+                    canGoNext     = uiState.canGoNext,
+                    onPrevious    = viewModel::previousMonth,
+                    onNext        = viewModel::nextMonth,
+                    onPickMonth   = { showMonthPicker = true },
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+            }
 
-        // ── Daily bar chart ───────────────────────────────────────────────────
-        item(key = "bar_chart") {
-            MonthlyBarChartCard(
-                uiState = uiState,
-            )
-            Spacer(modifier = Modifier.height(18.dp))
-        }
+            // ── Daily bar chart ───────────────────────────────────────────────
+            item(key = "bar_chart") {
+                MonthlyBarChartCard(
+                    uiState = uiState,
+                )
+                Spacer(modifier = Modifier.height(18.dp))
+            }
 
-        // ── Sticky spreadsheet header ─────────────────────────────────────────
-        stickyHeader(key = "table_header") {
-            TableHeaderRow()
-        }
+            // ── Sticky spreadsheet header ─────────────────────────────────────
+            stickyHeader(key = "table_header") {
+                TableHeaderRow()
+            }
 
-        // ── Day rows (every calendar day of the month) ────────────────────────
-        itemsIndexed(
-            items = uiState.days,
-            key   = { _, row -> row.date },
-        ) { index, row ->
-            TableDayRow(
-                row            = row,
-                isZebra        = index % 2 == 1,
-                useBinaryUnits = uiState.useBinaryUnits,
-            )
-        }
+            // ── Day rows (every calendar day of the month) ────────────────────
+            itemsIndexed(
+                items = uiState.days,
+                key   = { _, row -> row.date },
+            ) { index, row ->
+                TableDayRow(
+                    row            = row,
+                    isZebra        = index % 2 == 1,
+                    useBinaryUnits = uiState.useBinaryUnits,
+                )
+            }
 
-        // ── Footer row with monthly totals ────────────────────────────────────
-        item(key = "table_footer") {
-            TableFooterRow(
-                mobileTotal    = uiState.monthlyMobileTotal,
-                wifiTotal      = uiState.monthlyWifiTotal,
-                grandTotal     = uiState.monthlyGrandTotal,
-                useBinaryUnits = uiState.useBinaryUnits,
-            )
-            Spacer(modifier = Modifier.height(16.dp))
+            // ── Footer row with monthly totals ────────────────────────────────
+            item(key = "table_footer") {
+                TableFooterRow(
+                    mobileTotal    = uiState.monthlyMobileTotal,
+                    wifiTotal      = uiState.monthlyWifiTotal,
+                    grandTotal     = uiState.monthlyGrandTotal,
+                    useBinaryUnits = uiState.useBinaryUnits,
+                )
+                Spacer(modifier = Modifier.height(16.dp))
+            }
+        } else {
+            // ── Per-App period & filter controls ──────────────────────────────
+            item(key = "app_controls") {
+                AppUsageControlsCard(
+                    selectedPeriod = uiState.appUsagePeriod,
+                    selectedFilter = uiState.appUsageFilter,
+                    onSelectPeriod = viewModel::selectAppPeriod,
+                    onSelectFilter = viewModel::selectAppFilter,
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+            }
+
+            when {
+                !uiState.hasAppUsagePermission -> {
+                    item(key = "app_permission") {
+                        AppUsagePermissionCard(
+                            onGrantClick = {
+                                runCatching {
+                                    context.startActivity(viewModel.buildUsageAccessSettingsIntent())
+                                }
+                            },
+                        )
+                    }
+                }
+                uiState.isAppUsageLoading -> {
+                    item(key = "app_loading") {
+                        AppUsageLoadingCard()
+                    }
+                }
+                uiState.appEntries.isEmpty() -> {
+                    item(key = "app_empty") {
+                        AppUsageEmptyCard(period = uiState.appUsagePeriod)
+                    }
+                }
+                else -> {
+                    item(key = "app_summary") {
+                        AppUsageSummaryCard(
+                            period         = uiState.appUsagePeriod,
+                            filter         = uiState.appUsageFilter,
+                            appCount       = uiState.appEntries.size,
+                            totalBytes     = uiState.appTotalBytes,
+                            useBinaryUnits = uiState.useBinaryUnits,
+                        )
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
+
+                    val topApp = uiState.appEntries.first()
+                    val maxBytes = when (uiState.appUsageFilter) {
+                        AppUsageFilter.ALL    -> topApp.totalBytes
+                        AppUsageFilter.MOBILE -> topApp.mobileTotal
+                        AppUsageFilter.WIFI   -> topApp.wifiTotal
+                    }
+
+                    items(
+                        items = uiState.appEntries,
+                        key   = { "app_${it.uid}" },
+                    ) { entry ->
+                        AppUsageRowCard(
+                            entry          = entry,
+                            filter         = uiState.appUsageFilter,
+                            maxBytesInList = maxBytes,
+                            useBinaryUnits = uiState.useBinaryUnits,
+                            onClick        = { inspectedApp = entry },
+                        )
+                        Spacer(modifier = Modifier.height(10.dp))
+                    }
+                }
+            }
         }
     }
 }
