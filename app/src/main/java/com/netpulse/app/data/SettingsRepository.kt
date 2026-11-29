@@ -29,7 +29,7 @@ enum class ThemeMode {
  */
 data class AppSettings(
     val speedUnit: SpeedUnit = SpeedUnit.BYTES,
-    val statusBarMode: StatusBarMode = StatusBarMode.DOWNLOAD,
+    val statusBarMode: StatusBarMode = StatusBarMode.TOTAL,
     val updateInterval: UpdateInterval = UpdateInterval.ONE_SECOND,
     val showOnLockScreen: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
