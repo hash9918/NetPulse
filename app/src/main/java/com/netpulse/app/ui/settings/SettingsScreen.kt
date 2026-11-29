@@ -93,10 +93,11 @@ fun SettingsScreen(
         AppCard {
             OptionRow(
                 title       = "Status bar icon",
-                subtitle    = "Which metric the compact icon displays",
+                subtitle    = "Auto shows whichever is higher (download or upload)",
                 options     = listOf(
-                    StatusBarMode.DOWNLOAD to "Download",
-                    StatusBarMode.UPLOAD   to "Upload",
+                    StatusBarMode.AUTO     to "Auto",
+                    StatusBarMode.DOWNLOAD to "Down",
+                    StatusBarMode.UPLOAD   to "Up",
                     StatusBarMode.TOTAL    to "Total",
                 ),
                 selected    = settings.statusBarMode,

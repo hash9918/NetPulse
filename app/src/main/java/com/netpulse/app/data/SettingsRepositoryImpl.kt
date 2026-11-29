@@ -37,7 +37,7 @@ class SettingsRepositoryImpl @Inject constructor(
         .map { prefs ->
             AppSettings(
                 speedUnit        = enumOrDefault(prefs[KEY_SPEED_UNIT], SpeedUnit.BYTES),
-                statusBarMode    = enumOrDefault(prefs[KEY_STATUS_BAR_MODE], StatusBarMode.TOTAL),
+                statusBarMode    = enumOrDefault(prefs[KEY_STATUS_BAR_MODE], StatusBarMode.AUTO),
                 updateInterval   = enumOrDefault(prefs[KEY_UPDATE_INTERVAL], UpdateInterval.ONE_SECOND),
                 showOnLockScreen = prefs[KEY_SHOW_LOCK_SCREEN] ?: true,
                 themeMode        = enumOrDefault(prefs[KEY_THEME_MODE], ThemeMode.SYSTEM),

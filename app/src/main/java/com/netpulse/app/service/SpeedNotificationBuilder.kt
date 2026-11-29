@@ -147,6 +147,7 @@ class SpeedNotificationBuilder @Inject constructor(
         val upStr   = ByteFormatter.formatSpeed(sample.upBytesPerSec, useBits = useBits)
 
         val iconSpeedBytesPerSec = when (settings.statusBarMode) {
+            StatusBarMode.AUTO     -> maxOf(sample.downBytesPerSec, sample.upBytesPerSec)
             StatusBarMode.DOWNLOAD -> sample.downBytesPerSec
             StatusBarMode.UPLOAD   -> sample.upBytesPerSec
             StatusBarMode.TOTAL    -> sample.downBytesPerSec + sample.upBytesPerSec
